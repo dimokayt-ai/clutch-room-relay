@@ -16,6 +16,10 @@ def clean():
             if store[k][0]<now:store.pop(k,None)
 async def pool(app):
     app['db']=await asyncpg.create_pool(os.environ['DATABASE_URL'].split('?')[0],ssl='verify-full',min_size=0,max_size=5,command_timeout=8)
+    async with app['db'].acquire() as db:
+        await db.fetch('select id from clutch.google_players limit 0')
+        await db.fetch('select owner from clutch.items limit 0')
+        await db.fetch('select id from clutch.profiles limit 0')
     yield
     await app['db'].close()
 async def page(req):
