@@ -8,6 +8,29 @@ function fail(message) {
   status.textContent=message+' Вернитесь в CLUTCH и повторите вход.'
   ok.hidden=true
 }
+const delay=()=>new Promise(resolve=>setTimeout(resolve,1500))
+async function getSession() {
+  for(let i=0;i<3;i++) {
+    try {
+      const result=await auth.getSession()
+      if(!result.error || (result.error.status && result.error.status<500))return result
+      if(i===2)return result
+    } catch(error) {if(i===2)throw error}
+    await delay()
+  }
+}
+async function bind(ticket,token) {
+  for(let i=0;i<3;i++) {
+    try {
+      const result=await fetch('/account/bind',{
+        method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify({ticket})
+      })
+      if(result.status<500 || i===2)return result
+    } catch(error) {if(i===2)throw error}
+    await delay()
+  }
+}
 async function start() {
   const url=new URL(location.href)
   const id=url.hash.slice(1)
@@ -34,7 +57,7 @@ async function start() {
   const ticket=sessionStorage.getItem('roomLogin')
   if(!ticket)return fail('Билет входа потерян.')
   if(url.searchParams.has('auth_error'))return fail('Google не подтвердил вход.')
-  const {data,error}=await auth.getSession()
+  const {data,error}=await getSession()
   if(error || !data?.user || !data?.session?.token)
     return fail('Не удалось получить сессию Neon.')
   status.textContent='Аккаунт '+data.user.email+'. Сверьте номер на экране игры — '+ticket.slice(-6)
@@ -42,10 +65,7 @@ async function start() {
   ok.onclick=async()=>{
     ok.disabled=true
     try {
-      const result=await fetch('/account/bind',{
-        method:'POST',headers:{Authorization:'Bearer '+data.session.token,'Content-Type':'application/json'},
-        body:JSON.stringify({ticket})
-      })
+      const result=await bind(ticket,data.session.token)
       if(!result.ok)return fail('Сервер отклонил подтверждение (код '+result.status+').')
       sessionStorage.removeItem('roomLogin')
       status.textContent='Готово. Вернитесь в CLUTCH.'

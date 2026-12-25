@@ -50,7 +50,7 @@ async def account(req):
         state=pending.get(ticket)
         if not state:raise web.HTTPGone()
         if op=='bind':
-            if req.headers.get('Origin')!='https://clutch-room-relay.onrender.com' or state[2]:raise web.HTTPForbidden()
+            if req.headers.get('Origin')!='https://clutch-room-relay.onrender.com':raise web.HTTPForbidden()
             try:user=await asyncio.to_thread(verify,token)
             except Exception as exc:
                 logging.warning("Google token verification failed: %s",type(exc).__name__)
@@ -58,7 +58,9 @@ async def account(req):
             async with req.app['db'].acquire() as db:
                 if not await db.fetchval('select exists(select from clutch.google_players where id=$1)',user):raise web.HTTPForbidden()
                 await db.execute('insert into clutch.profiles(id) values($1) on conflict do nothing',user)
-            if state[2]:raise web.HTTPConflict()
+            if state[2] is not None:
+                if state[2]!=user:raise web.HTTPConflict()
+                return response(ok=True)
             state[2]=user
             return response(ok=True)
         if not secrets.compare_digest(state[1],digest(token)):raise web.HTTPForbidden()
