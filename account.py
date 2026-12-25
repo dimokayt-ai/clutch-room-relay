@@ -1,4 +1,4 @@
-import asyncio, hashlib, os, secrets, time, uuid
+import ssl, asyncio, hashlib, os, secrets, time, uuid
 from pathlib import Path
 import asyncpg, jwt
 from aiohttp import web
@@ -15,7 +15,7 @@ def clean():
         for k in list(store):
             if store[k][0]<now:store.pop(k,None)
 async def pool(app):
-    app['db']=await asyncpg.create_pool(os.environ['DATABASE_URL'].split('?')[0],ssl='verify-full',min_size=0,max_size=5,command_timeout=8)
+    app['db']=await asyncpg.create_pool(os.environ['DATABASE_URL'].split('?')[0],ssl=ssl.create_default_context(),min_size=0,max_size=5,command_timeout=8)
     async with app['db'].acquire() as db:
         await db.fetch('select id from clutch.google_players limit 0')
         await db.fetch('select owner from clutch.items limit 0')
@@ -97,3 +97,4 @@ def install(app):
     app.router.add_get('/login',page)
     app.router.add_get('/login.js',page)
     app.router.add_post('/account/{op}',account)
+
