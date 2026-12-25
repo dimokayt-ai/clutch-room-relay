@@ -30,11 +30,15 @@ async def socket(request):
         for client in pair:
             if client.prepared:await client.close()
     return ws
-app=web.Application(client_max_size=128)
+app=web.Application(client_max_size=2048)
+if os.getenv('DATABASE_URL'):
+    import account
+    account.install(app)
 app.router.add_get('/v1/{role:host|join}/{code}',socket)
 async def health(request):
     return web.Response(text='CLUTCH 0.8')
 app.router.add_get('/',health)
 if __name__=='__main__':
     web.run_app(app,host='0.0.0.0' if os.getenv('RENDER') else '127.0.0.1',port=int(os.getenv('PORT','38721')),access_log=None)
+
 
