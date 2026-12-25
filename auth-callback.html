@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="referrer" content="no-referrer">
+<title>CLUTCH · Возврат</title>
+<p>Возвращаемся в CLUTCH…</p>
+<script>
+const input=new URL(location.href)
+const verifier=input.searchParams.get('neon_auth_session_verifier')
+const destination=new URL('/login',location.origin)
+if(verifier) destination.searchParams.set('neon_auth_session_verifier',verifier)
+else destination.searchParams.set('auth_error','1')
+location.replace(destination.href)
+</script>
+</html>

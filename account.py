@@ -23,7 +23,7 @@ async def pool(app):
     yield
     await app['db'].close()
 async def page(req):
-    name='login.html' if req.path=='/login' else 'login.js'
+    name={'/login':'login.html','/login.js':'login.js','/auth/callback':'auth-callback.html'}[req.path]
     return web.FileResponse(Path(__file__).with_name(name),headers={'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Cache-Control':'no-store'})
 async def inventory(db,user):
     row=await db.fetchrow('select credits from clutch.profiles where id=$1',user)
@@ -94,6 +94,7 @@ async def account(req):
         return response(**await inventory(db,user))
 def install(app):
     app.cleanup_ctx.append(pool)
+    app.router.add_get('/auth/callback',page)
     app.router.add_get('/login',page)
     app.router.add_get('/login.js',page)
     app.router.add_post('/account/{op}',account)
