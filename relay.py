@@ -12,7 +12,7 @@ async def socket(request):
     else:
         pair=rooms.get(code)
         if not pair or len(pair)!=1:raise web.HTTPNotFound()
-    ws=web.WebSocketResponse(max_msg_size=64,compress=False,heartbeat=15)
+    ws=web.WebSocketResponse(max_msg_size=128,compress=False,heartbeat=30)
     pair.append(ws)
     try:
         await ws.prepare(request)
@@ -37,3 +37,4 @@ async def health(request):
 app.router.add_get('/',health)
 if __name__=='__main__':
     web.run_app(app,host='0.0.0.0' if os.getenv('RENDER') else '127.0.0.1',port=int(os.getenv('PORT','38721')),access_log=None)
+
