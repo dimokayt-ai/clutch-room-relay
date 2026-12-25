@@ -1,4 +1,4 @@
-import ssl, asyncio, hashlib, os, secrets, time, uuid
+import ssl, asyncio, hashlib, os, secrets, time, uuid, logging
 from pathlib import Path
 import asyncpg, jwt
 from aiohttp import web
@@ -42,7 +42,7 @@ async def account(req):
     if op=='start':
         if len(pending)>512:raise web.HTTPTooManyRequests()
         ticket=secrets.token_urlsafe(24);secret=secrets.token_urlsafe(32)
-        pending[ticket]=[time.monotonic()+300,digest(secret),None]
+        pending[ticket]=[time.monotonic()+300,digest(secret),None,None]
         return response(ticket=ticket,secret=secret)
     token=req.headers.get('Authorization','').removeprefix('Bearer ')
     if op in ('bind','poll'):
@@ -52,7 +52,9 @@ async def account(req):
         if op=='bind':
             if req.headers.get('Origin')!='https://clutch-room-relay.onrender.com' or state[2]:raise web.HTTPForbidden()
             try:user=await asyncio.to_thread(verify,token)
-            except Exception:raise web.HTTPUnauthorized()
+            except Exception as exc:
+                logging.warning("Google token verification failed: %s",type(exc).__name__)
+                raise web.HTTPUnauthorized()
             async with req.app['db'].acquire() as db:
                 if not await db.fetchval('select exists(select from clutch.google_players where id=$1)',user):raise web.HTTPForbidden()
                 await db.execute('insert into clutch.profiles(id) values($1) on conflict do nothing',user)
@@ -62,9 +64,12 @@ async def account(req):
         if not secrets.compare_digest(state[1],digest(token)):raise web.HTTPForbidden()
         if not state[2]:return response(wait=True)
         user=state[2]
-        pending.pop(ticket,None)
-        token=secrets.token_urlsafe(32)
-        sessions[digest(token)]=(time.monotonic()+43200,user)
+        # A lost response must not consume the login ticket. Repeated polls
+        # with the same secret return the same session until the ticket expires.
+        if state[3] is None:
+            state[3]=secrets.token_urlsafe(32)
+            sessions[digest(state[3])]=(time.monotonic()+43200,user)
+        token=state[3]
         async with req.app['db'].acquire() as db:return response(token=token,**await inventory(db,user))
     session=sessions.get(digest(token))
     if not session:raise web.HTTPUnauthorized()
